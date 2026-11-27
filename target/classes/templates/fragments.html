@@ -10,10 +10,11 @@
 </head>
 <body>
 <header class="topbar" th:fragment="nav">
+    <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
     <a class="brand" th:href="@{/app(action='dashboard')}">
         <i class="bi bi-person-workspace text-primary me-2"></i>Sistema Chaquetas
     </a>
-    <nav class="nav-links">
+    <nav class="nav-links" aria-label="Navegación principal">
         <a th:href="@{/app(action='dashboard')}"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a>
         <a th:if="${role == 'administrador' or role == 'almacen'}"
            th:href="@{/app(action='crear_op')}"><i class="bi bi-plus-circle me-1"></i>Nueva OP</a>
@@ -30,7 +31,9 @@
            th:href="@{/app(action='usuarios')}"><i class="bi bi-people-fill me-1"></i>Usuarios</a>
         <span class="user-badge"><i class="bi bi-person-badge me-1"></i><span th:text="${userName}">Usuario</span>
             (<span th:text="${role}">Rol</span>)</span>
-        <a class="logout-link" th:href="@{/app(action='logout')}"><i class="bi bi-box-arrow-right me-1"></i>Salir</a>
+        <form class="inline" method="post" th:action="@{/logout}">
+            <button class="logout-link" type="submit"><i class="bi bi-box-arrow-right me-1"></i>Salir</button>
+        </form>
     </nav>
 </header>
 <div class="alert alert-dismissible fade show border-0 shadow-sm" th:fragment="flash"

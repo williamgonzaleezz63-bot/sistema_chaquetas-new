@@ -2,7 +2,8 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Iniciar sesión')}"></head>
 <body>
-<main class="login-main">
+<a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+<main id="main-content" class="login-main">
     <section class="card card-login shadow border-0">
         <div class="card-body p-4">
         <div class="text-center mb-4">
@@ -13,13 +14,14 @@
         <div class="alert alert-danger border-0 small" th:if="${!#strings.isEmpty(error)}" role="alert">
             <i class="bi bi-exclamation-triangle-fill me-1"></i><span th:text="${error}"></span>
         </div>
-        <form method="post" th:action="@{/app(action='login')}">
+        <form method="post" novalidate data-validate-form th:action="@{/login}">
             <div class="mb-3">
                 <label class="form-label fw-bold small text-secondary" for="email">Correo electrónico</label>
                 <div class="input-group">
                     <span class="input-group-text bg-light"><i class="bi bi-envelope text-muted"></i></span>
-                    <input id="email" class="form-control" type="email" name="email"
-                           placeholder="correo@empresa.com" autocomplete="username" required>
+                    <input id="email" class="form-control" type="text" inputmode="email" name="email"
+                           data-validate-required data-validate-email
+                           placeholder="correo@empresa.com" autocomplete="username">
                 </div>
             </div>
             <div class="mb-4">
@@ -27,8 +29,11 @@
                 <div class="input-group">
                     <span class="input-group-text bg-light"><i class="bi bi-lock text-muted"></i></span>
                     <input id="password" class="form-control" type="password" name="password"
-                           placeholder="••••••••" autocomplete="current-password" required>
+                           data-validate-required placeholder="••••••••" autocomplete="current-password">
+                    <button class="btn btn-outline-secondary" type="button" data-password-toggle="password"
+                            aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button>
                 </div>
+                <p class="text-danger small" data-form-feedback role="alert"></p>
             </div>
             <button class="btn btn-primary w-100 fw-bold py-2 shadow-sm login-submit" type="submit">
                 <i class="bi bi-box-arrow-in-right me-1"></i>Iniciar sesión
@@ -37,5 +42,6 @@
         </div>
     </section>
 </main>
+<script th:src="@{/js/password-validation.js}" defer></script>
 </body>
 </html>

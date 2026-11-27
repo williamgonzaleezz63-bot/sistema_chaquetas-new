@@ -32,6 +32,14 @@ Remove-Item Env:\ADMIN_RESET_PASSWORD
 ```
 
 El restablecimiento solo se ejecuta al pasar explícitamente `--app.reset-admin=true`; el programa no muestra la contraseña.
+La contraseña nueva debe cumplir la política indicada abajo.
+
+## Política de contraseñas
+
+Las contraseñas nuevas deben tener al menos 12 caracteres e incluir minúsculas,
+mayúsculas, números y símbolos. El límite es 72 bytes UTF-8 por compatibilidad
+con BCrypt. La regla se valida tanto en la interfaz como en el servidor; se aplica
+al crear o cambiar usuarios y al restablecimiento administrativo.
 
 ## Ejecutar y probar
 
@@ -43,3 +51,48 @@ mvn spring-boot:run
 La aplicación, implementada íntegramente en Java/Spring Boot, queda disponible en `http://localhost:8080`. Las vistas y formularios son atendidos por controladores Java en rutas como `/app?action=login` y `/app?action=dashboard`.
 
 Las pruebas unitarias y de vistas no requieren MySQL. Para validar operaciones reales, configure una instancia accesible y ejecute las pruebas funcionales contra la base de datos existente.
+
+## Arquitectura, acceso y seguridad
+
+- Los controladores web gestionan las rutas y delegan las reglas de negocio en servicios transaccionales.
+- Las operaciones de escritura usan entidades y repositorios Spring Data JPA. Las consultas existentes para informes y vistas permanecen encapsuladas en el repositorio de lectura JDBC.
+- Hibernate usa `spring.jpa.hibernate.ddl-auto=none`: la aplicación no crea ni modifica el esquema de producción. No ejecute scripts que eliminen la base para iniciar o probar la aplicación.
+- Spring Security autentica las cuentas existentes y aplica los roles `administrador`, `almacen` y `satelite`. La sección de usuarios requiere administrador; inventario, variantes, despachos y terceros requieren administrador o almacén; las demás secciones requieren autenticación.
+- La protección CSRF está activa para formularios y acciones POST. El cierre de sesión también se envía por POST.
+- En producción detrás de HTTPS, establezca `$env:SESSION_COOKIE_SECURE = "true"` antes de iniciar la aplicación. La cookie de sesión es HTTP-only y usa `SameSite=Lax`.
+- El endpoint de salud está disponible en `/actuator/health` y no expone detalles internos.
+- Las páginas incorporan foco visible y enlace para saltar al contenido. Use teclado y lector de pantalla para validar los flujos requeridos; la apariencia adaptable depende también del navegador y del tamaño de pantalla.
+
+La suite se ejecuta con `mvn test`; incluye pruebas de servicios, seguridad web y mapeo de persistencia sobre H2. Esto no sustituye pruebas de carga ni una verificación funcional contra una copia segura de la base MySQL real.
+
+## API REST
+
+La API JSON está versionada bajo `/api/v1`. Usa las mismas tablas existentes y los servicios de negocio de la aplicación; no requiere migraciones ni ejecuta scripts SQL.
+
+### Autenticación de API
+
+La API utiliza una sesión HTTP (`JSESSIONID`) y protección CSRF:
+
+1. En Postman, solicita `GET http://localhost:8080/api/v1/auth/csrf` y conserva la cookie de sesión. La respuesta incluye `token`, `headerName` y `parameterName`.
+2. Envía `POST /api/v1/auth/login` con `Content-Type: application/json`, el encabezado CSRF recibido y un cuerpo como `{"email":"admin@fabrica.com","password":"..."}`.
+3. El inicio de sesión rota el token CSRF. Solicita otra vez `/api/v1/auth/csrf`, conserva la sesión y utiliza el nuevo token en cada POST, PUT y DELETE.
+4. Comprueba la sesión con `GET /api/v1/auth/session` y ciérrala con `POST /api/v1/auth/logout`.
+a
+No se devuelve la contraseña en las respuestas. Las solicitudes sin sesión reciben `401`; sin permisos o token CSRF válido, `403`.
+
+### Recursos disponibles
+
+| Recurso | Operaciones |
+|---|---|
+| `/users` | GET lista/detalle, POST, PUT, DELETE |
+| `/materials` | GET lista/detalle, POST, PUT, DELETE |
+| `/clients`, `/providers`, `/satellites` | GET lista/detalle, POST, PUT, DELETE |
+| `/products`, `/variants` | GET lista/detalle, POST, PUT, DELETE |
+| `/orders` | GET lista/detalle, POST; PUT de estado en `/orders/{id}/state` y asignación en `/orders/{id}/assignment`; cálculo en `/orders/planning` |
+| `/dispatches` | GET lista/detalle, POST, PUT, DELETE (al eliminar, restaura existencias) |
+| `/reports/dashboard`, `/reports/inventory-movements` | Informes JSON |
+| `/reports/orders.csv`, `/reports/inventory-movements.csv` | Exportaciones CSV |
+
+La administración de usuarios requiere rol `administrador`. Los demás recursos API requieren `administrador` o `almacen`. Los movimientos de inventario se consultan como historial y no se editan ni eliminan. Las órdenes tampoco se eliminan: hacerlo sin conservar una copia de la receta usada al crearlas podría falsear el inventario; el esquema actual no almacena esa copia y no se modifica para añadirla.
+
+Los cuerpos JSON usan nombres camelCase; por ejemplo, un material acepta `code`, `name`, `unit`, `stock`, `minimumStock` y `providerId`. Una variante recibe `productId`, `sku`, `gender`, `color`, `size` y `recipe` (lista de `{ "materialId": 1, "quantity": 2.5 }`). Un despacho recibe `clientId`, `items` (lista de `{ "variantId": 1, "quantity": 2 }`) y `notes`; para actualizarlo también debe enviar `code`.

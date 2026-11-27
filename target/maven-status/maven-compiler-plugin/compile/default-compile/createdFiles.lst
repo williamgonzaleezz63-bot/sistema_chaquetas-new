@@ -1,4 +1,2 @@
-com\ejemplo\derosoft\DerosoftApplication.class
 com\ejemplo\derosoft\AdminPasswordResetRunner.class
-com\ejemplo\derosoft\web\LegacyPasswordVerifier.class
-com\ejemplo\derosoft\web\PortalController.class
+com\ejemplo\derosoft\DerosoftApplication.class

@@ -1,9 +1,11 @@
 package com.ejemplo.derosoft;
 
+import com.ejemplo.derosoft.web.PasswordPolicy;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import com.ejemplo.derosoft.persistence.entity.Usuario;
+import com.ejemplo.derosoft.persistence.repository.UsuarioRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -11,11 +13,12 @@ import org.springframework.stereotype.Component;
 public class AdminPasswordResetRunner implements CommandLineRunner {
     private static final String ADMIN_EMAIL = "admin@fabrica.com";
 
-    private final JdbcTemplate jdbc;
-    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final UsuarioRepository usuarios;
+    private final PasswordEncoder passwordEncoder;
 
-    public AdminPasswordResetRunner(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public AdminPasswordResetRunner(UsuarioRepository usuarios, PasswordEncoder passwordEncoder) {
+        this.usuarios = usuarios;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -24,16 +27,16 @@ public class AdminPasswordResetRunner implements CommandLineRunner {
         if (password == null || password.isBlank()) {
             throw new IllegalStateException("Define ADMIN_RESET_PASSWORD para restablecer la cuenta.");
         }
-
-        String hash = passwordEncoder.encode(password);
-        int updated = jdbc.update("UPDATE usuarios SET password = ?, rol = 'administrador' WHERE email = ?",
-                hash, ADMIN_EMAIL);
-        if (updated == 0) {
-            jdbc.update("""
-                    INSERT INTO usuarios (nombre, email, password, rol)
-                    VALUES ('Administrador del Sistema', ?, ?, 'administrador')
-                    """, ADMIN_EMAIL, hash);
+        String passwordError = PasswordPolicy.validationError(password);
+        if (passwordError != null) {
+            throw new IllegalStateException(passwordError);
         }
+
+        Usuario admin = usuarios.findByEmail(ADMIN_EMAIL)
+                .orElseGet(() -> new Usuario("Administrador del Sistema", ADMIN_EMAIL, "", "administrador"));
+        admin.setPassword(passwordEncoder.encode(password));
+        admin.setRol("administrador");
+        usuarios.save(admin);
         System.out.println("La contraseña del administrador fue restablecida.");
     }
 }

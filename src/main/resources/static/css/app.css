@@ -13,6 +13,26 @@ a {
     color: #1769aa;
 }
 
+.skip-link {
+    position: absolute;
+    z-index: 1000;
+    top: .5rem;
+    left: -10000px;
+    padding: .65rem 1rem;
+    color: #fff;
+    background: #212529;
+    border-radius: .375rem;
+}
+
+.skip-link:focus {
+    left: .5rem;
+}
+
+:focus-visible {
+    outline: 3px solid #ffbf47;
+    outline-offset: 2px;
+}
+
 .topbar {
     display: flex;
     align-items: center;
@@ -111,7 +131,39 @@ main {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     gap: .8rem;
-    align-items: end;
+    align-items: start;
+}
+
+.user-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.user-password-field > div {
+    display: grid;
+    gap: .45rem;
+}
+
+.user-password-field small {
+    line-height: 1.5;
+}
+
+.user-form-actions {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin-top: 1rem;
+}
+
+.form-grid .input-group {
+    display: flex;
+    flex-wrap: nowrap;
+}
+
+.form-grid .input-group > input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 1%;
 }
 
 label {
@@ -204,8 +256,19 @@ th {
     white-space: nowrap;
 }
 
-.logout-link {
-    color: #f8d7da !important;
+button.logout-link {
+    width: auto;
+    min-height: auto;
+    padding: .2rem .35rem;
+    border: 0;
+    color: #f8d7da;
+    background: transparent;
+}
+
+button.logout-link:hover,
+button.logout-link:focus-visible {
+    color: #fff;
+    text-decoration: underline;
 }
 
 .login-main {
@@ -272,5 +335,5 @@ th {
     .topbar { padding: .9rem 1rem; }
     .nav-links { gap: .55rem; }
     .user-badge { display: none; }
-    .form-grid { grid-template-columns: 1fr; }
+    .form-grid, .user-form-grid { grid-template-columns: 1fr; }
 }
