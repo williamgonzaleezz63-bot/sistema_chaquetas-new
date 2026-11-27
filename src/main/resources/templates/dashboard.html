@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Panel de producción')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="actions">
+        <h1>Panel de producción</h1>
+        <a class="button" th:if="${role == 'administrador' or role == 'almacen'}"
+           th:href="@{/app(action='crear_op')}">Crear orden de producción</a>
+    </div>
+    <section class="grid">
+        <article class="card card-kpi bg-warning text-dark">
+            <div class="kpi-body"><div><span>Órdenes pendientes</span><div class="kpi" th:text="${pendingCount}">0</div></div><div class="icon-shape"><i class="bi bi-clock-history"></i></div></div>
+        </article>
+        <article class="card card-kpi bg-primary text-white">
+            <div class="kpi-body"><div><span>En producción</span><div class="kpi" th:text="${productionCount}">0</div></div><div class="icon-shape"><i class="bi bi-gear-wide-connected"></i></div></div>
+        </article>
+        <article class="card card-kpi bg-success text-white">
+            <div class="kpi-body"><div><span>Órdenes finalizadas</span><div class="kpi" th:text="${finishedCount}">0</div></div><div class="icon-shape"><i class="bi bi-check2-circle"></i></div></div>
+        </article>
+        <article class="card card-kpi text-white" th:classappend="${lowStockCount > 0} ? ' bg-danger' : ' bg-dark'">
+            <div class="kpi-body"><div><span>Insumos bajo mínimo</span><div class="kpi" th:text="${lowStockCount}">0</div></div><div class="icon-shape"><i class="bi bi-exclamation-triangle"></i></div></div>
+        </article>
+    </section>
+    <section class="panel">
+        <h2>Órdenes de producción</h2>
+        <div class="table-wrap">
+            <table class="table-custom">
+                <thead><tr><th>OP</th><th>Modelo / Variante</th><th>Cantidad</th><th>Taller</th><th>Creación / Límite</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody>
+                <tr th:each="o : ${orders}">
+                    <td th:text="${o.codigo_op}"></td>
+                    <td><span th:text="${o.nombre_modelo}"></span><br><span class="muted" th:text="${o.sku + ' · ' + o.genero + ' · ' + o.color + ' · ' + o.talla}"></span></td>
+                    <td th:text="${o.cantidad_a_fabricar}"></td>
+                    <td th:text="${o.taller}"></td>
+                    <td><span th:text="${o.fecha_creacion}"></span><br>
+                        <span th:class="${o.vencida == 1} ? 'overdue' : 'muted'" th:text="${o.fecha_limite}"></span></td>
+                    <td>
+                        <form method="post" th:action="@{/app(action='dashboard')}">
+                            <input type="hidden" name="cambiar_estado" value="1">
+                            <input type="hidden" name="op_id" th:value="${o.id}">
+                            <select name="nuevo_estado" onchange="this.form.submit()">
+                                <option th:each="state : ${orderStates}" th:value="${state}" th:text="${state}" th:selected="${state == o.estado}"></option>
+                            </select>
+                        </form>
+                    </td>
+                    <td><a class="button secondary" th:href="@{/app(action='remision',id=${o.id})}">Remisión</a></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(orders)}"><td colspan="7">No hay órdenes registradas.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

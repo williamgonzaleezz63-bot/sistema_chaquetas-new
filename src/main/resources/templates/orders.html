@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Crear orden de producción')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1>Crear orden de producción</h1>
+    <section class="panel">
+        <form method="post" th:action="@{/app(action='crear_op')}">
+            <div class="form-grid">
+                <label>Variante
+                    <select name="variante_id" required>
+                        <option value="">Selecciona una variante</option>
+                        <option th:each="v : ${variants}" th:value="${v.id}"
+                                th:text="${v.nombre_modelo + ' · ' + v.sku + ' · ' + v.genero + ' · ' + v.color + ' · ' + v.talla}"
+                                th:selected="${v.id == selectedVariant}"></option>
+                    </select>
+                </label>
+                <label>Cantidad a fabricar
+                    <input type="number" min="1" name="cantidad" th:value="${selectedQuantity > 0 ? selectedQuantity : ''}">
+                </label>
+                <div class="actions">
+                    <button name="calcular_insumos" value="1">Calcular insumos</button>
+                    <button class="secondary" name="calcular_maximo" value="1">Máximo fabricable</button>
+                </div>
+            </div>
+        </form>
+    </section>
+    <section class="panel" th:if="${variantInfo != null}">
+        <h2 th:text="${variantInfo.nombre_modelo + ' · ' + variantInfo.sku}"></h2>
+        <p th:if="${maximum != null}">Máximo fabricable: <strong th:text="${maximum}"></strong>
+            <span th:if="${bottleneck}" th:text="' · Material limitante: ' + ${bottleneck}"></span>
+        </p>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Código</th><th>Material</th><th>Consumo por prenda</th><th>Total requerido</th><th>Disponible</th><th>Resultado</th></tr></thead>
+            <tbody><tr th:each="item : ${bom}">
+                <td th:text="${item.codigo}"></td><td th:text="${item.material}"></td>
+                <td th:text="${item.cantidad_requerida + ' ' + item.unidad_medida}"></td>
+                <td th:text="${item.total_requerido}"></td><td th:text="${item.stock_disponible}"></td>
+                <td th:text="${item.suficiente} ? 'Suficiente' : 'Insuficiente'"></td>
+            </tr></tbody>
+        </table></div>
+        <form method="post" th:action="@{/app(action='crear_op')}">
+            <input type="hidden" name="variante_id_confirm" th:value="${selectedVariant}">
+            <input type="hidden" name="cantidad_confirm" th:value="${selectedQuantity}">
+            <button name="confirmar_crear_op" value="1" th:disabled="${canCreate != true}">Confirmar y descontar inventario</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,66 @@
+{
+  "CWE-130": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-456": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-457": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-477": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-570": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-571": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-606": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-665": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-681": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-682": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-772": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-775": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-783": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-789": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-835": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  },
+  "CWE-1057": {
+    "status": "NOT_FOUND",
+    "evidence": []
+  }
+}

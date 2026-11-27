@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Terceros')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1>Clientes y proveedores</h1>
+    <nav class="actions">
+        <a class="button" th:href="@{/app(action='terceros',tab='clientes')}">Clientes</a>
+        <a class="button secondary" th:href="@{/app(action='terceros',tab='proveedores')}">Proveedores</a>
+    </nav>
+    <section class="panel" th:if="${activeTab == 'clientes'}">
+        <h2 th:text="${editingClient == null ? 'Registrar cliente' : 'Editar cliente'}"></h2>
+        <form method="post" th:action="@{/app(action='terceros')}">
+            <input type="hidden" name="accion" th:value="${editingClient == null ? 'crear_cliente' : 'editar_cliente'}">
+            <input type="hidden" name="tab_activa" value="clientes">
+            <input type="hidden" name="id" th:if="${editingClient != null}" th:value="${editingClient?.id}">
+            <div class="form-grid">
+                <label>Empresa<input name="empresa_nombre" required th:value="${editingClient?.empresa_nombre}"></label>
+                <label>Contacto<input name="contacto" th:value="${editingClient?.contacto}"></label>
+                <label>Teléfono<input name="telefono" th:value="${editingClient?.telefono}"></label>
+                <label>Dirección<input name="direccion" th:value="${editingClient?.direccion}"></label>
+            </div>
+            <button style="margin-top:.8rem" type="submit" th:text="${editingClient == null ? 'Guardar cliente' : 'Guardar cambios'}"></button>
+            <a class="button secondary" th:if="${editingClient != null}" th:href="@{/app(action='terceros',tab='clientes')}">Cancelar</a>
+        </form>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Empresa</th><th>Contacto</th><th>Teléfono</th><th>Dirección</th><th></th></tr></thead>
+            <tbody><tr th:each="c : ${clients}">
+                <td th:text="${c.empresa_nombre}"></td><td th:text="${c.contacto}"></td>
+                <td th:text="${c.telefono}"></td><td th:text="${c.direccion}"></td>
+                <td class="actions">
+                    <a class="button secondary" th:href="@{/app(action='terceros',tab='clientes',edit_id=${c.id},kind='client')}">Editar</a>
+                    <form method="post" th:action="@{/app(action='terceros')}">
+                        <input type="hidden" name="accion" value="eliminar_cliente"><input type="hidden" name="tab_activa" value="clientes">
+                        <input type="hidden" name="id" th:value="${c.id}"><button class="danger">Eliminar</button>
+                    </form>
+                </td>
+            </tr><tr th:if="${#lists.isEmpty(clients)}"><td colspan="5">No hay clientes.</td></tr></tbody>
+        </table></div>
+    </section>
+    <section class="panel" th:if="${activeTab == 'proveedores'}">
+        <h2 th:text="${editingProvider == null ? 'Registrar proveedor' : 'Editar proveedor'}"></h2>
+        <form method="post" th:action="@{/app(action='terceros')}">
+            <input type="hidden" name="accion" th:value="${editingProvider == null ? 'crear_proveedor' : 'editar_proveedor'}">
+            <input type="hidden" name="tab_activa" value="proveedores">
+            <input type="hidden" name="id" th:if="${editingProvider != null}" th:value="${editingProvider?.id}">
+            <div class="form-grid">
+                <label>Nombre<input name="nombre" required th:value="${editingProvider?.nombre}"></label>
+                <label>Contacto<input name="contacto" th:value="${editingProvider?.contacto}"></label>
+                <label>Teléfono<input name="telefono" th:value="${editingProvider?.telefono}"></label>
+                <label>Correo<input type="email" name="email" th:value="${editingProvider?.email}"></label>
+            </div>
+            <button style="margin-top:.8rem" type="submit" th:text="${editingProvider == null ? 'Guardar proveedor' : 'Guardar cambios'}"></button>
+            <a class="button secondary" th:if="${editingProvider != null}" th:href="@{/app(action='terceros',tab='proveedores')}">Cancelar</a>
+        </form>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Proveedor</th><th>Contacto</th><th>Teléfono</th><th>Correo</th><th></th></tr></thead>
+            <tbody><tr th:each="p : ${providers}">
+                <td th:text="${p.nombre}"></td><td th:text="${p.contacto}"></td>
+                <td th:text="${p.telefono}"></td><td th:text="${p.email}"></td>
+                <td class="actions">
+                    <a class="button secondary" th:href="@{/app(action='terceros',tab='proveedores',edit_id=${p.id},kind='provider')}">Editar</a>
+                    <form method="post" th:action="@{/app(action='terceros')}">
+                        <input type="hidden" name="accion" value="eliminar_proveedor"><input type="hidden" name="tab_activa" value="proveedores">
+                        <input type="hidden" name="id" th:value="${p.id}"><button class="danger">Eliminar</button>
+                    </form>
+                </td>
+            </tr><tr th:if="${#lists.isEmpty(providers)}"><td colspan="5">No hay proveedores.</td></tr></tbody>
+        </table></div>
+    </section>
+</main>
+</body>
+</html>

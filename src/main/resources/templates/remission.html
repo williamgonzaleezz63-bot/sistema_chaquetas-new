@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Remisión')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1 class="no-print">Remisiones de producción</h1>
+    <section class="panel no-print">
+        <form method="get" action="/app" class="form-grid">
+            <input type="hidden" name="action" value="remision">
+            <label>Orden de producción
+                <select name="id" onchange="this.form.submit()">
+                    <option value="">Selecciona una orden</option>
+                    <option th:each="o : ${orders}" th:value="${o.id}" th:text="${o.codigo_op + ' · ' + o.nombre_modelo + ' · ' + o.estado}" th:selected="${o.id == selectedOrder}"></option>
+                </select>
+            </label>
+            <button>Ver remisión</button>
+        </form>
+    </section>
+    <section class="panel" th:if="${orderDetail != null}">
+        <div class="actions no-print"><h2 th:text="'Remisión ' + ${orderDetail.codigo_op}"></h2><button onclick="window.print()">Imprimir</button></div>
+        <div class="print-only"><h1>REMISIÓN DE PRODUCCIÓN</h1></div>
+        <p><strong>Taller:</strong> <span th:text="${orderDetail.nombre_taller ?: 'Sin asignar'}"></span></p>
+        <p><strong>Modelo:</strong> <span th:text="${orderDetail.nombre_modelo}"></span>
+            · <span th:text="${orderDetail.sku}"></span> · <span th:text="${orderDetail.genero}"></span>
+            · <span th:text="${orderDetail.color}"></span> · <span th:text="${orderDetail.talla}"></span></p>
+        <p><strong>Lote:</strong> <span th:text="${orderDetail.cantidad_a_fabricar}"></span> prendas
+            · <strong>Estado:</strong> <span th:text="${orderDetail.estado}"></span>
+            · <strong>Fecha límite:</strong> <span th:text="${orderDetail.fecha_limite}"></span></p>
+        <h3>Insumos entregados</h3>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Código</th><th>Material</th><th>Consumo por prenda</th><th>Total entregado</th></tr></thead>
+            <tbody><tr th:each="m : ${remissionMaterials}">
+                <td th:text="${m.codigo}"></td><td th:text="${m.material}"></td>
+                <td th:text="${m.por_prenda + ' ' + m.unidad_medida}"></td><td th:text="${m.total_entregado + ' ' + m.unidad_medida}"></td>
+            </tr></tbody>
+        </table></div>
+        <div class="no-print">
+            <h3>Asignar taller satélite</h3>
+            <form method="post" th:action="@{/app(action='remision',id=${orderDetail.op_id})}">
+                <input type="hidden" name="op_id" th:value="${orderDetail.op_id}">
+                <div class="form-grid">
+                    <label>Taller<select name="satelite_id" required><option value="">Selecciona un taller</option>
+                        <option th:each="s : ${satellites}" th:value="${s.id}" th:text="${s.nombre_taller}" th:selected="${s.id == orderDetail.satelite_id}"></option></select>
+                    </label>
+                    <label>Tarifa pactada<input type="number" min="0" step="0.01" name="tarifa_pactada" required th:value="${orderDetail.tarifa_pactada}"></label>
+                    <label>Fecha límite<input type="date" name="fecha_limite" required th:value="${orderDetail.fecha_limite}"></label>
+                </div>
+                <button style="margin-top:.8rem" name="asignar_satelite" value="1">Guardar asignación</button>
+            </form>
+        </div>
+        <div class="print-only grid" style="margin-top:4rem"><div>Firma taller: ____________________</div><div>Firma entrega: ____________________</div></div>
+    </section>
+</main>
+</body>
+</html>

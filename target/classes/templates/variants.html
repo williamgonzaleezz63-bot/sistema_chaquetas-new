@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Variantes y BOM')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1>Modelos, variantes y recetas BOM</h1>
+    <section class="panel">
+        <h2>Crear modelo</h2>
+        <form method="post" th:action="@{/app(action='variantes')}" class="form-grid">
+            <label>Nombre del modelo<input name="nombre_modelo" required></label>
+            <label>Descripción<input name="descripcion"></label>
+            <button name="crear_modelo" value="1">Guardar modelo</button>
+        </form>
+    </section>
+    <section class="panel">
+        <h2 th:text="${editingVariant == null ? 'Crear variante y BOM' : 'Editar variante y BOM'}"></h2>
+        <form method="post" th:action="@{/app(action='variantes')}">
+            <input type="hidden" name="id" th:if="${editingVariant != null}" th:value="${editingVariant?.id}">
+            <div class="form-grid">
+                <label>Modelo
+                    <select name="producto_id" required>
+                        <option value="">Selecciona un modelo</option>
+                        <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.nombre_modelo}" th:selected="${editingVariant != null and p.id == editingVariant.producto_id}"></option>
+                    </select>
+                </label>
+                <label>SKU<input name="sku" required th:value="${editingVariant?.sku}"></label>
+                <label>Género<select name="genero"><option th:each="g : ${genders}" th:value="${g}" th:text="${g}" th:selected="${editingVariant != null and g == editingVariant.genero}"></option></select></label>
+                <label>Color<input name="color" required th:value="${editingVariant?.color}"></label>
+                <label>Talla<select name="talla"><option th:each="s : ${sizes}" th:value="${s}" th:text="${s}" th:selected="${editingVariant != null and s == editingVariant.talla}"></option></select></label>
+            </div>
+            <h3>Materiales por prenda</h3>
+            <div th:each="recipe : ${editingRecipe}" class="form-grid bom-row" th:if="${editingVariant != null}">
+                <label>Material
+                    <select th:name="${editingVariant == null ? 'material_id' : 'material_id_edit'}">
+                        <option value="">Sin material</option>
+                        <option th:each="m : ${materials}" th:value="${m.id}" th:text="${m.codigo + ' · ' + m.nombre}" th:selected="${m.id == recipe.material_id}"></option>
+                    </select>
+                </label>
+                <label>Cantidad requerida
+                    <input type="number" step="0.01" min="0" th:name="${editingVariant == null ? 'cantidad_requerida' : 'cantidad_requerida_edit'}" th:value="${recipe.cantidad_requerida}">
+                </label>
+            </div>
+            <div th:each="row : ${#numbers.sequence(1,5)}" class="form-grid bom-row">
+                <label>Material
+                    <select th:name="${editingVariant == null ? 'material_id' : 'material_id_edit'}">
+                        <option value="">Sin material</option>
+                        <option th:each="m : ${materials}" th:value="${m.id}" th:text="${m.codigo + ' · ' + m.nombre}"></option>
+                    </select>
+                </label>
+                <label>Cantidad requerida
+                    <input type="number" step="0.01" min="0" th:name="${editingVariant == null ? 'cantidad_requerida' : 'cantidad_requerida_edit'}">
+                </label>
+            </div>
+            <button th:if="${editingVariant == null}" name="crear_variante_bom" value="1">Crear variante y BOM</button>
+            <button th:if="${editingVariant != null}" name="editar_variante_bom" value="1">Guardar variante y BOM</button>
+            <a class="button secondary" th:if="${editingVariant != null}" th:href="@{/app(action='variantes')}">Cancelar</a>
+        </form>
+    </section>
+    <section class="panel">
+        <h2>Variantes registradas</h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Modelo</th><th>SKU</th><th>Género</th><th>Color</th><th>Talla</th><th>Stock terminado</th><th>BOM</th><th></th></tr></thead>
+            <tbody><tr th:each="v : ${variants}">
+                <td th:text="${v.nombre_modelo}"></td><td th:text="${v.sku}"></td><td th:text="${v.genero}"></td>
+                <td th:text="${v.color}"></td><td th:text="${v.talla}"></td><td th:text="${v.stock}"></td>
+                <td><ul><li th:each="r : ${recipes}" th:if="${r.variante_id == v.id}" th:text="${r.codigo + ' · ' + r.material + ': ' + r.cantidad_requerida}"></li></ul></td>
+                <td class="actions">
+                    <a class="button secondary" th:href="@{/app(action='variantes',edit_id=${v.id})}">Editar</a>
+                    <form method="post" th:action="@{/app(action='variantes')}" onsubmit="return confirm('¿Deseas eliminar esta variante?');">
+                        <input type="hidden" name="id" th:value="${v.id}"><button class="danger" name="eliminar_variante" value="1">Eliminar</button>
+                    </form>
+                </td>
+            </tr><tr th:if="${#lists.isEmpty(variants)}"><td colspan="8">No hay variantes registradas.</td></tr></tbody>
+        </table></div>
+    </section>
+</main>
+</body>
+</html>
