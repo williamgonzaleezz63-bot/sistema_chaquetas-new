@@ -32,7 +32,7 @@
                 <td th:text="${c.telefono}"></td><td th:text="${c.direccion}"></td>
                 <td class="actions">
                     <a class="button secondary" th:href="@{/app(action='terceros',tab='clientes',edit_id=${c.id},kind='client')}">Editar</a>
-                    <form method="post" th:action="@{/app(action='terceros')}">
+                    <form th:if="${role == 'administrador'}" method="post" th:action="@{/app(action='terceros')}">
                         <input type="hidden" name="accion" value="eliminar_cliente"><input type="hidden" name="tab_activa" value="clientes">
                         <input type="hidden" name="id" th:value="${c.id}"><button class="danger">Eliminar</button>
                     </form>
@@ -62,7 +62,7 @@
                 <td th:text="${p.telefono}"></td><td th:text="${p.email}"></td>
                 <td class="actions">
                     <a class="button secondary" th:href="@{/app(action='terceros',tab='proveedores',edit_id=${p.id},kind='provider')}">Editar</a>
-                    <form method="post" th:action="@{/app(action='terceros')}">
+                    <form th:if="${role == 'administrador'}" method="post" th:action="@{/app(action='terceros')}">
                         <input type="hidden" name="accion" value="eliminar_proveedor"><input type="hidden" name="tab_activa" value="proveedores">
                         <input type="hidden" name="id" th:value="${p.id}"><button class="danger">Eliminar</button>
                     </form>

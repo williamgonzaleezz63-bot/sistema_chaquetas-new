@@ -5,35 +5,110 @@
 <header th:replace="~{fragments :: nav}"></header>
 <main id="main-content">
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>Despachos</h1>
+    <div class="page-heading">
+        <div><p class="eyebrow">Distribución</p><h1>Despachos</h1>
+            <p class="muted">Registra salidas, actualiza sus detalles o anúlalas para restaurar el stock.</p></div>
+    </div>
     <section class="panel">
-        <h2>Registrar despacho</h2>
+        <div class="section-heading">
+            <div>
+                <h2 th:text="${editingDispatch == null ? 'Registrar despacho' : 'Editar despacho'}"></h2>
+                <p class="muted">Puedes agregar varias variantes a un mismo despacho.</p>
+            </div>
+        </div>
         <form method="post" th:action="@{/app(action='despachos')}" class="form-grid">
-            <label>Cliente<select name="cliente_id" required><option value="">Selecciona un cliente</option>
-                <option th:each="c : ${clients}" th:value="${c.id}" th:text="${c.empresa_nombre}"></option></select></label>
-            <label>Variante<select name="variante_id" required><option value="">Selecciona una variante</option>
-                <option th:each="v : ${variants}" th:value="${v.id}" th:text="${v.nombre_modelo + ' · ' + v.sku + ' · stock ' + v.stock}"></option></select></label>
-            <label>Cantidad<input type="number" min="1" name="cantidad" required></label>
-            <label>Observaciones<input name="observaciones"></label>
-            <button name="registrar_despacho" value="1">Procesar despacho</button>
+            <input type="hidden" name="despacho_id" th:if="${editingDispatch != null}" th:value="${editingDispatch.despacho_id}">
+            <input type="hidden" name="codigo_despacho" th:if="${editingDispatch != null}" th:value="${editingDispatch.codigo_despacho}">
+            <label>Cliente<select class="form-select" name="cliente_id" required><option value="">Selecciona un cliente</option>
+                <option th:each="c : ${clients}" th:value="${c.id}" th:text="${c.empresa_nombre}"
+                        th:selected="${editingDispatch != null and c.id == editingDispatch.cliente_id}"></option></select></label>
+            <label>Observaciones<input class="form-control" name="observaciones"
+                                      th:value="${editingDispatch?.observaciones}"></label>
+            <div class="dispatch-lines-heading">
+                <h3>Variantes y cantidades</h3>
+                <button class="btn btn-outline-primary" type="button" data-dispatch-add>
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Agregar variante
+                </button>
+            </div>
+            <div id="dispatch-items" class="dispatch-items">
+                <div th:each="item : ${editingDispatchItems}" class="dispatch-item">
+                    <label>Variante<select class="form-select" name="variante_id_edit">
+                        <option value="">Selecciona una variante</option>
+                        <option th:each="v : ${variants}" th:value="${v.id}"
+                                th:text="${v.nombre_modelo + ' · ' + v.sku + ' · stock ' + v.stock}"
+                                th:selected="${v.id == item.variante_id}"></option>
+                    </select></label>
+                    <label>Cantidad<input class="form-control" type="number" min="1" name="cantidad_edit"
+                                          th:value="${item.cantidad}"></label>
+                    <button class="btn btn-outline-danger dispatch-remove" type="button" data-dispatch-remove
+                            aria-label="Quitar variante"><i class="bi bi-trash3" aria-hidden="true"></i>
+                        <span class="visually-hidden">Quitar variante</span></button>
+                </div>
+                <div th:if="${editingDispatch == null}" class="dispatch-item">
+                    <label>Variante<select class="form-select" name="variante_id">
+                        <option value="">Selecciona una variante</option>
+                        <option th:each="v : ${variants}" th:value="${v.id}"
+                                th:text="${v.nombre_modelo + ' · ' + v.sku + ' · stock ' + v.stock}"></option>
+                    </select></label>
+                    <label>Cantidad<input class="form-control" type="number" min="1" name="cantidad"></label>
+                    <button class="btn btn-outline-danger dispatch-remove" type="button" data-dispatch-remove
+                            aria-label="Quitar variante"><i class="bi bi-trash3" aria-hidden="true"></i>
+                        <span class="visually-hidden">Quitar variante</span></button>
+                </div>
+            </div>
+            <template id="dispatch-item-template">
+                <div class="dispatch-item">
+                    <label>Variante<select class="form-select"
+                        th:name="${editingDispatch == null ? 'variante_id' : 'variante_id_edit'}">
+                        <option value="">Selecciona una variante</option>
+                        <option th:each="v : ${variants}" th:value="${v.id}"
+                                th:text="${v.nombre_modelo + ' · ' + v.sku + ' · stock ' + v.stock}"></option>
+                    </select></label>
+                    <label>Cantidad<input class="form-control" type="number" min="1"
+                        th:name="${editingDispatch == null ? 'cantidad' : 'cantidad_edit'}"></label>
+                    <button class="btn btn-outline-danger dispatch-remove" type="button" data-dispatch-remove
+                            aria-label="Quitar variante"><i class="bi bi-trash3" aria-hidden="true"></i>
+                        <span class="visually-hidden">Quitar variante</span></button>
+                </div>
+            </template>
+            <div class="actions dispatch-actions">
+                <button class="btn btn-primary" type="submit"
+                        th:if="${editingDispatch == null}" name="registrar_despacho" value="1">
+                    <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Procesar despacho
+                </button>
+                <button class="btn btn-primary" type="submit"
+                        th:if="${editingDispatch != null}" name="actualizar_despacho" value="1">
+                    <i class="bi bi-check2 me-1" aria-hidden="true"></i>Guardar cambios
+                </button>
+                <a class="btn btn-outline-secondary" th:if="${editingDispatch != null}"
+                   th:href="@{/app(action='despachos')}">Cancelar edición</a>
+            </div>
         </form>
     </section>
     <section class="panel">
-        <h2>Historial de despachos</h2>
-        <div class="table-wrap"><table>
-            <thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Producto</th><th>Cantidad</th><th>Observaciones</th><th></th></tr></thead>
+        <div class="section-heading"><div><h2>Historial de despachos</h2>
+            <p class="muted">Cada artículo conserva su variante y cantidad en el historial.</p></div></div>
+        <div class="table-wrap"><table class="table table-hover align-middle">
+            <thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Producto</th><th>Cantidad</th><th>Observaciones</th><th>Acciones</th></tr></thead>
             <tbody><tr th:each="d : ${dispatches}">
                 <td th:text="${d.codigo_despacho}"></td><td th:text="${d.fecha_despacho}"></td>
                 <td th:text="${d.empresa_nombre}"></td>
                 <td th:text="${d.nombre_modelo + ' · ' + d.genero + ' · ' + d.color + ' · ' + d.talla}"></td>
                 <td th:text="${d.cantidad}"></td><td th:text="${d.observaciones}"></td>
-                <td><form method="post" th:action="@{/app(action='despachos')}" onsubmit="return confirm('¿Anular este despacho e ingresar stock?');">
-                    <input type="hidden" name="despacho_id" th:value="${d.despacho_id}">
-                    <button class="danger" name="anular_despacho" value="1">Anular</button>
-                </form></td>
-            </tr><tr th:if="${#lists.isEmpty(dispatches)}"><td colspan="7">No hay despachos.</td></tr></tbody>
+                <td class="actions">
+                    <a class="btn btn-sm btn-outline-secondary" th:href="@{/app(action='despachos',edit_id=${d.despacho_id})}">
+                        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar</a>
+                    <form method="post" th:action="@{/app(action='despachos')}"
+                          onsubmit="return confirm('¿Anular este despacho e ingresar stock?');">
+                        <input type="hidden" name="despacho_id" th:value="${d.despacho_id}">
+                        <button class="btn btn-sm btn-outline-danger" name="anular_despacho" value="1">
+                            <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Anular</button>
+                    </form>
+                </td>
+            </tr><tr th:if="${#lists.isEmpty(dispatches)}"><td colspan="7" class="empty-state">No hay despachos.</td></tr></tbody>
         </table></div>
     </section>
 </main>
+<script th:src="@{/js/dispatch-editor.js}" defer></script>
 </body>
 </html>

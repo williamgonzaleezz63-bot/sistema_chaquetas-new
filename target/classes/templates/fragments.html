@@ -16,16 +16,17 @@
     </a>
     <nav class="nav-links" aria-label="Navegación principal">
         <a th:href="@{/app(action='dashboard')}"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a>
-        <a th:if="${role == 'administrador' or role == 'almacen'}"
+        <a th:if="${role == 'administrador'}"
            th:href="@{/app(action='crear_op')}"><i class="bi bi-plus-circle me-1"></i>Nueva OP</a>
-        <a th:href="@{/app(action='remision')}"><i class="bi bi-file-earmark-text me-1"></i>Remisión Satélite</a>
+        <a th:if="${role == 'administrador' or role == 'satelite'}"
+           th:href="@{/app(action='remision')}"><i class="bi bi-file-earmark-text me-1"></i>Remisión Satélite</a>
         <a th:if="${role == 'administrador' or role == 'almacen'}"
            th:href="@{/app(action='materiales')}"><i class="bi bi-box-seam me-1"></i>Materiales</a>
         <a th:if="${role == 'administrador' or role == 'almacen'}"
            th:href="@{/app(action='variantes')}"><i class="bi bi-journal-plus me-1"></i>Variantes &amp; BOM</a>
         <a th:if="${role == 'administrador' or role == 'almacen'}"
            th:href="@{/app(action='terceros')}"><i class="bi bi-buildings me-1"></i>Terceros</a>
-        <a th:if="${role == 'administrador' or role == 'almacen'}"
+        <a th:if="${role == 'administrador'}"
            th:href="@{/app(action='despachos')}"><i class="bi bi-truck me-1"></i>Despachos</a>
         <a th:if="${role == 'administrador'}"
            th:href="@{/app(action='usuarios')}"><i class="bi bi-people-fill me-1"></i>Usuarios</a>

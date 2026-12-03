@@ -1,2 +1,4 @@
+com\ejemplo\derosoft\web\PortalController.class
 com\ejemplo\derosoft\AdminPasswordResetRunner.class
+com\ejemplo\derosoft\service\ProductCatalogService.class
 com\ejemplo\derosoft\DerosoftApplication.class

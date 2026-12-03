@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,16 +33,27 @@ public class OrderPlanningService {
                     "La variante seleccionada no tiene una lista de materiales (BOM) registrada.");
         }
 
+        Map<Object, BigDecimal> consumptionByMaterial = new LinkedHashMap<>();
+        Map<Object, BigDecimal> stockByMaterial = new LinkedHashMap<>();
+        Map<Object, Map<String, Object>> itemByMaterial = new LinkedHashMap<>();
+        for (Map<String, Object> item : recipe) {
+            Object materialId = item.get("material_id");
+            consumptionByMaterial.merge(materialId, decimal(item.get("cantidad_requerida")), BigDecimal::add);
+            stockByMaterial.put(materialId, decimal(item.get("stock_disponible")));
+            itemByMaterial.putIfAbsent(materialId, item);
+        }
+
         int maximum = Integer.MAX_VALUE;
         String bottleneck = "";
-        for (Map<String, Object> item : recipe) {
-            BigDecimal consumption = decimal(item.get("cantidad_requerida"));
-            BigDecimal stock = decimal(item.get("stock_disponible"));
+        for (Object materialId : consumptionByMaterial.keySet()) {
+            BigDecimal consumption = consumptionByMaterial.get(materialId);
+            BigDecimal stock = stockByMaterial.get(materialId);
             int possible = consumption.signum() > 0
                     ? stock.divide(consumption, 0, RoundingMode.FLOOR).intValue()
                     : Integer.MAX_VALUE;
             if (possible < maximum) {
                 maximum = possible;
+                Map<String, Object> item = itemByMaterial.get(materialId);
                 bottleneck = item.get("material") + " (Disponible: "
                         + stock.setScale(2, RoundingMode.HALF_UP) + " "
                         + item.get("unidad_medida") + ")";
@@ -50,11 +62,17 @@ public class OrderPlanningService {
         maximum = maximum == Integer.MAX_VALUE ? 0 : maximum;
 
         int quantity = maximumRequested ? maximum : requestedQuantity;
+        Map<Object, Boolean> sufficientByMaterial = new LinkedHashMap<>();
+        for (Object materialId : consumptionByMaterial.keySet()) {
+            BigDecimal required = consumptionByMaterial.get(materialId)
+                    .multiply(BigDecimal.valueOf(Math.max(quantity, 0)));
+            sufficientByMaterial.put(materialId, stockByMaterial.get(materialId).compareTo(required) >= 0);
+        }
         boolean enough = true;
         for (Map<String, Object> item : recipe) {
             BigDecimal required = decimal(item.get("cantidad_requerida"))
                     .multiply(BigDecimal.valueOf(Math.max(quantity, 0)));
-            boolean sufficient = decimal(item.get("stock_disponible")).compareTo(required) >= 0;
+            boolean sufficient = sufficientByMaterial.get(item.get("material_id"));
             item.put("total_requerido", required);
             item.put("suficiente", sufficient);
             enough &= sufficient;

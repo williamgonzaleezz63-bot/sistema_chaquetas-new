@@ -10,6 +10,7 @@ import com.ejemplo.derosoft.service.ProductCatalogService;
 import com.ejemplo.derosoft.service.ProductionService;
 import com.ejemplo.derosoft.service.UserManagementService;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -95,6 +96,23 @@ public class PortalController {
     }
 
     private String dashboard(HttpServletRequest request, HttpSession session, Model model, boolean post) {
+        if (post && request.getParameter("cancelar_op") != null) {
+            if (!isAdministrator()) {
+                flash(session, "No tienes permiso para cancelar órdenes de producción.", "danger");
+            } else {
+                try {
+                    boolean cancelled = production.cancelOrder(
+                            positiveInt(request, "op_id"), sessionInteger(session, "usuario_id"));
+                    flash(session, cancelled
+                                    ? "La OP fue eliminada y los materiales regresaron al inventario."
+                                    : "Solo se pueden eliminar órdenes que estén en estado Pendiente.",
+                            cancelled ? "success" : "warning");
+                } catch (IllegalArgumentException | IllegalStateException ex) {
+                    flash(session, ex.getMessage(), "danger");
+                }
+            }
+            return DASHBOARD;
+        }
         if (post && request.getParameter("cambiar_estado") != null) {
             int orderId = positiveInt(request, "op_id");
             String state = value(request, "nuevo_estado", "");
@@ -149,7 +167,7 @@ public class PortalController {
                     quantity = 0;
                 } else {
                     model.addAttribute("message",
-                            "No fue posible crear la orden: el BOM no existe o el stock de insumos cambió durante el proceso.");
+                            "No fue posible crear la orden: faltan materiales en inventario o la variante no tiene un BOM válido.");
                     model.addAttribute("messageType", "danger");
                 }
             }
@@ -311,6 +329,9 @@ public class PortalController {
         model.addAttribute("variants", views.variantsWithStock());
         model.addAttribute("recipes", views.allRecipes());
         int editId = positiveInt(request, "edit_id");
+        int editProductId = positiveInt(request, "edit_model_id");
+        model.addAttribute("editingProduct",
+                editProductId > 0 ? views.productById(editProductId) : null);
         model.addAttribute("editingVariant", editId > 0 ? views.variantForEdit(editId) : null);
         model.addAttribute("editingRecipe", editId > 0 ? views.recipesForEdit(editId) : List.of());
         model.addAttribute("genders", GENDERS);
@@ -319,13 +340,23 @@ public class PortalController {
     }
 
     private void variantAction(HttpServletRequest request) {
-        String button = firstPresent(request, "crear_modelo", "crear_variante_bom", "editar_variante_bom", "eliminar_variante");
+        String button = firstPresent(request, "crear_modelo", "editar_modelo", "eliminar_modelo",
+                "crear_variante_bom", "editar_variante_bom", "eliminar_variante");
         try {
             switch (button) {
                 case "crear_modelo" -> {
                     productCatalog.createProduct(value(request, "nombre_modelo", ""),
                             value(request, "descripcion", ""));
                     flash(request.getSession(), "Modelo creado con éxito.", "success");
+                }
+                case "editar_modelo" -> {
+                    productCatalog.updateProduct(positiveInt(request, "id"),
+                            value(request, "nombre_modelo", ""), value(request, "descripcion", ""));
+                    flash(request.getSession(), "Modelo actualizado con éxito.", "success");
+                }
+                case "eliminar_modelo" -> {
+                    productCatalog.deleteProduct(positiveInt(request, "id"));
+                    flash(request.getSession(), "Modelo eliminado correctamente.", "success");
                 }
                 case "crear_variante_bom", "editar_variante_bom" -> saveVariant(request, button);
                 case "eliminar_variante" -> {
@@ -337,9 +368,11 @@ public class PortalController {
         } catch (IllegalArgumentException ex) {
             flash(request.getSession(), ex.getMessage(), "warning");
         } catch (DataIntegrityViolationException ex) {
-            String message = "eliminar_variante".equals(button)
-                    ? "No se puede eliminar (asociada a órdenes)."
-                    : "No fue posible guardar la variante; revisa el SKU, los valores y los materiales.";
+            String message = switch (button) {
+                case "eliminar_variante" -> "No se puede eliminar la variante porque está asociada a órdenes o despachos.";
+                case "eliminar_modelo" -> "No se puede eliminar el modelo porque alguna variante está asociada a órdenes o despachos.";
+                default -> "No fue posible guardar los datos; revisa los valores y las relaciones.";
+            };
             flash(request.getSession(), message, "danger");
         }
     }
@@ -418,32 +451,41 @@ public class PortalController {
         model.addAttribute("clients", views.clientsByCompany());
         model.addAttribute("variants", views.variantsForDispatch());
         model.addAttribute("dispatches", views.dispatchDetails());
+        int editId = positiveInt(request, "edit_id");
+        List<Map<String, Object>> editingItems = editId > 0
+                ? views.dispatchDetailsById(editId) : List.of();
+        model.addAttribute("editingDispatch",
+                editingItems.isEmpty() ? null : editingItems.getFirst());
+        model.addAttribute("editingDispatchItems", editingItems);
         return "dispatches";
     }
 
     private void dispatchAction(HttpServletRequest request) {
-        if (request.getParameter("registrar_despacho") != null) {
+        boolean updating = request.getParameter("actualizar_despacho") != null;
+        if (request.getParameter("registrar_despacho") != null || updating) {
             int clientId = positiveInt(request, "cliente_id");
-            int variantId = positiveInt(request, "variante_id");
-            int quantity = positiveInt(request, "cantidad");
-            if (clientId <= 0 || variantId <= 0 || quantity <= 0) {
-                flash(request.getSession(), "Seleccione cliente, variante y cantidad válidos.", "warning");
-                return;
-            }
-            String code = "DESP-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
             try {
-                boolean created = production.createDispatch(code, clientId, variantId, quantity,
-                        value(request, "observaciones", ""));
-                if (created) {
-                    flash(request.getSession(), "Despacho " + code + " registrado con éxito.", "success");
+                List<ProductionService.DispatchLine> items = dispatchLines(request, updating);
+                if (clientId <= 0 || items.isEmpty()) {
+                    throw new IllegalArgumentException("Seleccione cliente, variantes y cantidades válidos.");
+                }
+                String notes = value(request, "observaciones", "");
+                if (updating) {
+                    production.updateDispatch(positiveInt(request, "despacho_id"),
+                            value(request, "codigo_despacho", ""), clientId, items, notes);
+                    flash(request.getSession(), "Despacho actualizado correctamente.", "success");
                 } else {
-                    Object stock = views.variantStock(variantId);
-                    String available = stock == null ? "0"
-                            : String.valueOf(((Map<?, ?>) stock).get("stock_producto_terminado"));
-                    flash(request.getSession(), "Stock insuficiente (Disponible: " + available + " und)", "danger");
+                    String code = "DESP-" + UUID.randomUUID().toString().substring(0, 6)
+                            .toUpperCase(Locale.ROOT);
+                    production.createDispatch(code, clientId, items, notes);
+                    flash(request.getSession(), "Despacho " + code + " registrado con éxito.", "success");
                 }
             } catch (IllegalArgumentException ex) {
                 flash(request.getSession(), ex.getMessage(), "warning");
+            } catch (DataIntegrityViolationException ex) {
+                flash(request.getSession(),
+                        "No se pudo guardar el despacho; revisa el cliente, las variantes y el inventario.",
+                        "danger");
             }
         } else if (request.getParameter("anular_despacho") != null) {
             int dispatchId = positiveInt(request, "despacho_id");
@@ -452,6 +494,33 @@ public class PortalController {
                     ? "Despacho anulado y stock reingresado." : "Error al anular despacho.",
                     annulled ? "success" : "danger");
         }
+    }
+
+    private List<ProductionService.DispatchLine> dispatchLines(HttpServletRequest request, boolean editing) {
+        String suffix = editing ? "_edit" : "";
+        String[] variantIds = request.getParameterValues("variante_id" + suffix);
+        String[] quantities = request.getParameterValues("cantidad" + suffix);
+        if (variantIds == null || quantities == null || variantIds.length != quantities.length) {
+            throw new IllegalArgumentException("La lista de variantes y cantidades está incompleta.");
+        }
+        List<ProductionService.DispatchLine> items = new ArrayList<>();
+        for (int i = 0; i < variantIds.length; i++) {
+            String variantId = variantIds[i] == null ? "" : variantIds[i].trim();
+            String quantity = quantities[i] == null ? "" : quantities[i].trim();
+            if (variantId.isEmpty() && quantity.isEmpty()) {
+                continue;
+            }
+            int parsedVariantId = parsePositiveInt(variantId);
+            int parsedQuantity = parsePositiveInt(quantity);
+            if (parsedVariantId <= 0 || parsedQuantity <= 0) {
+                throw new IllegalArgumentException("Selecciona una variante e indica una cantidad mayor a cero.");
+            }
+            items.add(new ProductionService.DispatchLine(parsedVariantId, parsedQuantity));
+        }
+        if (items.isEmpty()) {
+            throw new IllegalArgumentException("Agrega al menos una variante al despacho.");
+        }
+        return items;
     }
 
     private String users(HttpServletRequest request, Model model, boolean post) {
@@ -513,6 +582,12 @@ public class PortalController {
         session.setAttribute("tipo_mensaje", type);
     }
 
+    private static boolean isAdministrator() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMINISTRADOR".equals(authority.getAuthority()));
+    }
+
     private static String value(HttpServletRequest request, String name, String fallback) {
         String parameter = request.getParameter(name);
         return parameter == null ? fallback : parameter.trim();
@@ -545,7 +620,7 @@ public class PortalController {
         try {
             return new BigDecimal(value == null ? "0" : value.toString().trim());
         } catch (NumberFormatException ex) {
-            return BigDecimal.ZERO;
+            throw new IllegalArgumentException("Ingresa una cantidad numérica válida.");
         }
     }
 

@@ -106,16 +106,22 @@ public class ProductionService {
             return false;
         }
 
-        List<MaterialRequirement> requirements = new ArrayList<>();
+        Map<Integer, MaterialRequirement> requirementsByMaterial = new TreeMap<>();
         for (BomReceta line : recipe.stream()
                 .sorted(Comparator.comparing(line -> line.getMaterial().getId())).toList()) {
             Material material = materiales.findByIdForUpdate(line.getMaterial().getId())
                     .orElseThrow(() -> new IllegalStateException("Un material de la receta no existe."));
             BigDecimal required = line.getCantidadRequerida().multiply(BigDecimal.valueOf(quantity));
-            if (material.getStockDisponible().compareTo(required) < 0) {
+            MaterialRequirement existing = requirementsByMaterial.get(material.getId());
+            requirementsByMaterial.put(material.getId(), new MaterialRequirement(material,
+                    existing == null ? required : existing.quantity().add(required)));
+        }
+
+        List<MaterialRequirement> requirements = new ArrayList<>(requirementsByMaterial.values());
+        for (MaterialRequirement requirement : requirements) {
+            if (requirement.material().getStockDisponible().compareTo(requirement.quantity()) < 0) {
                 return false;
             }
-            requirements.add(new MaterialRequirement(material, required));
         }
 
         OrdenProduccion order = new OrdenProduccion();
@@ -137,6 +143,50 @@ public class ProductionService {
             saveMovement(material, user, "Salida Produccion", requirement.quantity(),
                     previousStock, newStock, "Descuento automático por creación de " + code);
         }
+        return true;
+    }
+
+    @Transactional
+    public boolean cancelOrder(int orderId, int userId) {
+        if (orderId <= 0) {
+            return false;
+        }
+        OrdenProduccion order = ordenes.findByIdForUpdate(orderId).orElse(null);
+        if (order == null || !"Pendiente".equals(order.getEstado())) {
+            return false;
+        }
+
+        String consumptionNote = "Descuento automático por creación de " + order.getCodigoOp();
+        List<MovimientoInventario> consumption = movimientos.findAllByTipoMovimientoAndObservacion(
+                "Salida Produccion", consumptionNote);
+        if (consumption.isEmpty()) {
+            throw new IllegalStateException("No se encontró el consumo de materiales; la OP no se canceló.");
+        }
+        Usuario user = usuarios.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("El usuario de la sesión ya no existe."));
+
+        Map<Integer, BigDecimal> quantitiesByMaterial = new TreeMap<>();
+        for (MovimientoInventario movement : consumption) {
+            if (movement.getCantidad() == null || movement.getCantidad().signum() <= 0) {
+                throw new IllegalStateException("El historial de consumo de la OP no es válido.");
+            }
+            quantitiesByMaterial.merge(movement.getMaterial().getId(),
+                    movement.getCantidad(), BigDecimal::add);
+        }
+
+        String returnNote = "Devolución por cancelación de " + order.getCodigoOp();
+        for (Map.Entry<Integer, BigDecimal> entry : quantitiesByMaterial.entrySet()) {
+            Material material = materiales.findByIdForUpdate(entry.getKey())
+                    .orElseThrow(() -> new IllegalStateException("Un material consumido por la OP no existe."));
+            BigDecimal previousStock = material.getStockDisponible();
+            BigDecimal newStock = previousStock.add(entry.getValue());
+            material.setStockDisponible(newStock);
+            materiales.save(material);
+            saveMovement(material, user, "Entrada Pedido", entry.getValue(),
+                    previousStock, newStock, returnNote);
+        }
+
+        ordenes.delete(order);
         return true;
     }
 

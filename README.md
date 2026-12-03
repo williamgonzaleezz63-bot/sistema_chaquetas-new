@@ -57,7 +57,7 @@ Las pruebas unitarias y de vistas no requieren MySQL. Para validar operaciones r
 - Los controladores web gestionan las rutas y delegan las reglas de negocio en servicios transaccionales.
 - Las operaciones de escritura usan entidades y repositorios Spring Data JPA. Las consultas existentes para informes y vistas permanecen encapsuladas en el repositorio de lectura JDBC.
 - Hibernate usa `spring.jpa.hibernate.ddl-auto=none`: la aplicación no crea ni modifica el esquema de producción. No ejecute scripts que eliminen la base para iniciar o probar la aplicación.
-- Spring Security autentica las cuentas existentes y aplica los roles `administrador`, `almacen` y `satelite`. La sección de usuarios requiere administrador; inventario, variantes, despachos y terceros requieren administrador o almacén; las demás secciones requieren autenticación.
+- Spring Security autoriza cada ruta y método HTTP en el servidor. `administrador` puede acceder a todos los módulos. `almacen` puede consultar el dashboard y consultar, crear o editar materiales, variantes/modelos y terceros; no puede eliminarlos ni acceder a órdenes, despachos o asignaciones. `satelite` puede consultar el dashboard y las remisiones, pero no modificarlos. Los cambios de estado, las cancelaciones, las asignaciones, los despachos y la administración de usuarios requieren administrador.
 - La protección CSRF está activa para formularios y acciones POST. El cierre de sesión también se envía por POST.
 - En producción detrás de HTTPS, establezca `$env:SESSION_COOKIE_SECURE = "true"` antes de iniciar la aplicación. La cookie de sesión es HTTP-only y usa `SameSite=Lax`.
 - El endpoint de salud está disponible en `/actuator/health` y no expone detalles internos.
@@ -77,8 +77,8 @@ La API utiliza una sesión HTTP (`JSESSIONID`) y protección CSRF:
 2. Envía `POST /api/v1/auth/login` con `Content-Type: application/json`, el encabezado CSRF recibido y un cuerpo como `{"email":"admin@fabrica.com","password":"..."}`.
 3. El inicio de sesión rota el token CSRF. Solicita otra vez `/api/v1/auth/csrf`, conserva la sesión y utiliza el nuevo token en cada POST, PUT y DELETE.
 4. Comprueba la sesión con `GET /api/v1/auth/session` y ciérrala con `POST /api/v1/auth/logout`.
-a
-No se devuelve la contraseña en las respuestas. Las solicitudes sin sesión reciben `401`; sin permisos o token CSRF válido, `403`.
+
+No se devuelve la contraseña en las respuestas. En la API, las solicitudes sin sesión reciben `401` y las solicitudes sin rol o token CSRF válido reciben `403`. En la aplicación web, una sesión sin permiso se redirige al dashboard con un aviso; los fallos CSRF reciben `403`.
 
 ### Recursos disponibles
 
@@ -93,6 +93,12 @@ No se devuelve la contraseña en las respuestas. Las solicitudes sin sesión rec
 | `/reports/dashboard`, `/reports/inventory-movements` | Informes JSON |
 | `/reports/orders.csv`, `/reports/inventory-movements.csv` | Exportaciones CSV |
 
-La administración de usuarios requiere rol `administrador`. Los demás recursos API requieren `administrador` o `almacen`. Los movimientos de inventario se consultan como historial y no se editan ni eliminan. Las órdenes tampoco se eliminan: hacerlo sin conservar una copia de la receta usada al crearlas podría falsear el inventario; el esquema actual no almacena esa copia y no se modifica para añadirla.
+### Permisos por recurso y método
+
+- `administrador` puede usar todos los recursos y métodos disponibles.
+- `almacen` puede usar `GET`, `POST` y `PUT` en materiales, clientes, proveedores, satélites, productos y variantes. `DELETE` y los recursos de usuarios, órdenes, despachos e informes son exclusivos de `administrador`.
+- `satelite` no tiene acceso a los recursos de datos de la API; solo puede usar los endpoints de autenticación y CSRF.
+
+Los movimientos de inventario se consultan como historial y no se editan ni eliminan mediante la API. La API no permite eliminar órdenes y responde `409 Conflict`. En la aplicación web, solo un administrador puede cancelar una OP en estado `Pendiente`; la operación devuelve los materiales al inventario y elimina la OP, conservando los movimientos de devolución. El esquema actual no tiene un estado `Cancelada`, por lo que la OP cancelada no permanece como registro independiente.
 
 Los cuerpos JSON usan nombres camelCase; por ejemplo, un material acepta `code`, `name`, `unit`, `stock`, `minimumStock` y `providerId`. Una variante recibe `productId`, `sku`, `gender`, `color`, `size` y `recipe` (lista de `{ "materialId": 1, "quantity": 2.5 }`). Un despacho recibe `clientId`, `items` (lista de `{ "variantId": 1, "quantity": 2 }`) y `notes`; para actualizarlo también debe enviar `code`.

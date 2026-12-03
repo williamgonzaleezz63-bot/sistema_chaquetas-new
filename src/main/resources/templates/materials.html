@@ -5,61 +5,78 @@
 <header th:replace="~{fragments :: nav}"></header>
 <main id="main-content">
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>Materiales e inventario</h1>
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow">Almacén</p>
+            <h1>Materiales e inventario</h1>
+            <p class="muted">Administra tus insumos, proveedores y existencias disponibles.</p>
+        </div>
+    </div>
     <section class="panel">
-        <h2 th:text="${editingMaterial == null ? 'Registrar material' : 'Editar material'}"></h2>
+        <div class="section-heading">
+            <div>
+                <h2 th:text="${editingMaterial == null ? 'Registrar material' : 'Editar material'}"></h2>
+                <p class="muted">Completa los datos y el inventario inicial del material.</p>
+            </div>
+            <i class="bi bi-box-seam section-icon" aria-hidden="true"></i>
+        </div>
         <form method="post" th:action="@{/app(action='materiales')}">
             <input type="hidden" name="id" th:if="${editingMaterial != null}" th:value="${editingMaterial?.id}">
             <div class="form-grid">
-                <label>Código<input name="codigo" required th:value="${editingMaterial?.codigo}"></label>
-                <label>Nombre<input name="nombre" required th:value="${editingMaterial?.nombre}"></label>
+                <label>Código<input class="form-control" name="codigo" required th:value="${editingMaterial?.codigo}" placeholder="Ej. TEL-001"></label>
+                <label>Nombre<input class="form-control" name="nombre" required th:value="${editingMaterial?.nombre}" placeholder="Ej. Tela impermeable"></label>
                 <label>Unidad
-                    <select name="unidad_medida" required>
+                    <select class="form-select" name="unidad_medida" required>
                         <option th:each="unit : ${materialUnits}" th:value="${unit}" th:text="${unit}" th:selected="${editingMaterial != null and unit == editingMaterial.unidad_medida}"></option>
                     </select>
                 </label>
-                <label>Stock disponible<input type="number" step="0.01" min="0" name="stock_disponible" required th:value="${editingMaterial?.stock_disponible ?: 0}"></label>
-                <label>Stock mínimo<input type="number" step="0.01" min="0" name="stock_minimo" required th:value="${editingMaterial?.stock_minimo ?: 10}"></label>
+                <label>Stock disponible<input class="form-control" type="number" step="0.01" min="0" name="stock_disponible" required th:value="${editingMaterial?.stock_disponible ?: 0}"></label>
+                <label>Stock mínimo<input class="form-control" type="number" step="0.01" min="0" name="stock_minimo" required th:value="${editingMaterial?.stock_minimo ?: 10}"></label>
                 <label>Proveedor
-                    <select name="proveedor_id"><option value="">Sin proveedor</option>
+                    <select class="form-select" name="proveedor_id"><option value="">Sin proveedor</option>
                         <option th:each="p : ${providers}" th:value="${p.id}" th:text="${p.nombre}" th:selected="${editingMaterial != null and p.id == editingMaterial.proveedor_id}"></option>
                     </select>
                 </label>
-                <label th:if="${editingMaterial != null}">Observación de ajuste<input name="observacion_ajuste" value="Ajuste de datos"></label>
+                <label th:if="${editingMaterial != null}">Observación de ajuste<input class="form-control" name="observacion_ajuste" value="Ajuste de datos"></label>
             </div>
             <div class="actions" style="margin-top:.8rem">
-                <button th:if="${editingMaterial == null}" name="guardar_material" value="1">Guardar material</button>
-                <button th:if="${editingMaterial != null}" name="editar_material" value="1">Guardar cambios</button>
-                <a class="button secondary" th:if="${editingMaterial != null}" th:href="@{/app(action='materiales')}">Cancelar</a>
+                <button class="btn btn-primary" type="submit" th:if="${editingMaterial == null}" name="guardar_material" value="1"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Guardar material</button>
+                <button class="btn btn-primary" type="submit" th:if="${editingMaterial != null}" name="editar_material" value="1"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Guardar cambios</button>
+                <a class="btn btn-outline-secondary" th:if="${editingMaterial != null}" th:href="@{/app(action='materiales')}">Cancelar</a>
             </div>
         </form>
     </section>
     <section class="panel">
-        <h2>Inventario</h2>
-        <div class="table-wrap"><table>
+        <div class="section-heading">
+            <div><h2>Inventario</h2><p class="muted">Existencias actuales y proveedores asociados.</p></div>
+        </div>
+        <div class="table-wrap"><table class="table table-hover align-middle">
             <thead><tr><th>Código</th><th>Material</th><th>Unidad</th><th>Stock</th><th>Mínimo</th><th>Proveedor</th><th></th></tr></thead>
             <tbody><tr th:each="m : ${materials}">
                 <td th:text="${m.codigo}"></td><td th:text="${m.nombre}"></td><td th:text="${m.unidad_medida}"></td>
                 <td th:text="${m.stock_disponible}"></td><td th:text="${m.stock_minimo}"></td><td th:text="${m.proveedor}"></td>
                 <td class="actions">
-                    <a class="button secondary" th:href="@{/app(action='materiales',edit_id=${m.id})}">Editar</a>
-                    <form method="post" th:action="@{/app(action='materiales')}" onsubmit="return confirm('¿Deseas eliminar este insumo?');">
+                    <a class="btn btn-sm btn-outline-secondary" th:href="@{/app(action='materiales',edit_id=${m.id})}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar</a>
+                    <form th:if="${role == 'administrador'}" method="post"
+                          th:action="@{/app(action='materiales')}" onsubmit="return confirm('¿Deseas eliminar este insumo?');">
                         <input type="hidden" name="id" th:value="${m.id}">
-                        <button class="danger" name="eliminar_material" value="1">Eliminar</button>
+                        <button class="btn btn-sm btn-outline-danger" name="eliminar_material" value="1"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Eliminar</button>
                     </form>
                 </td>
-            </tr><tr th:if="${#lists.isEmpty(materials)}"><td colspan="7">No hay materiales registrados.</td></tr></tbody>
+            </tr><tr th:if="${#lists.isEmpty(materials)}"><td colspan="7" class="empty-state">Aún no hay materiales registrados.</td></tr></tbody>
         </table></div>
     </section>
     <section class="panel">
-        <h2>Movimientos de inventario</h2>
-        <div class="table-wrap"><table>
+        <div class="section-heading">
+            <div><h2>Movimientos de inventario</h2><p class="muted">Historial de entradas, salidas y ajustes de stock.</p></div>
+        </div>
+        <div class="table-wrap"><table class="table table-hover align-middle">
             <thead><tr><th>Fecha</th><th>Material</th><th>Tipo</th><th>Cantidad</th><th>Anterior</th><th>Nuevo</th><th>Usuario</th><th>Observación</th></tr></thead>
             <tbody><tr th:each="m : ${movements}">
                 <td th:text="${m.fecha}"></td><td th:text="${m.material}"></td><td th:text="${m.tipo_movimiento}"></td>
                 <td th:text="${m.cantidad}"></td><td th:text="${m.stock_anterior}"></td><td th:text="${m.stock_nuevo}"></td>
                 <td th:text="${m.usuario}"></td><td th:text="${m.observacion}"></td>
-            </tr><tr th:if="${#lists.isEmpty(movements)}"><td colspan="8">Sin movimientos.</td></tr></tbody>
+            </tr><tr th:if="${#lists.isEmpty(movements)}"><td colspan="8" class="empty-state">No hay movimientos de inventario.</td></tr></tbody>
         </table></div>
     </section>
 </main>

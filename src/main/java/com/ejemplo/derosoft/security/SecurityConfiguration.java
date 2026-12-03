@@ -1,9 +1,11 @@
 package com.ejemplo.derosoft.security;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -25,13 +27,31 @@ import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfiguration {
-    private static final Set<String> WAREHOUSE_ACTIONS =
-            Set.of("materiales", "variantes", "despachos", "terceros");
+    private static final Set<String> WAREHOUSE_READ_ACTIONS =
+            Set.of("dashboard", "materiales", "variantes", "terceros");
+    private static final Set<String> MATERIAL_WRITE_ACTIONS =
+            Set.of("guardar_material", "editar_material");
+    private static final Set<String> VARIANT_WRITE_ACTIONS =
+            Set.of("crear_modelo", "editar_modelo", "crear_variante_bom", "editar_variante_bom");
+    private static final Set<String> WAREHOUSE_DELETE_ACTIONS =
+            Set.of("eliminar_material", "eliminar_modelo", "eliminar_variante");
+    private static final Set<String> THIRD_PARTY_WRITE_ACTIONS =
+            Set.of("crear_cliente", "editar_cliente", "crear_proveedor", "editar_proveedor");
+    private static final Set<String> SATELLITE_READ_ACTIONS = Set.of("dashboard", "remision");
+    private static final String[] WAREHOUSE_API_RESOURCES = {
+            "/api/v1/materials", "/api/v1/materials/**",
+            "/api/v1/clients", "/api/v1/clients/**",
+            "/api/v1/providers", "/api/v1/providers/**",
+            "/api/v1/satellites", "/api/v1/satellites/**",
+            "/api/v1/products", "/api/v1/products/**",
+            "/api/v1/variants", "/api/v1/variants/**"
+    };
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -67,9 +87,20 @@ public class SecurityConfiguration {
     @Bean
     AuthorizationManager<RequestAuthorizationContext> appAuthorizationManager() {
         return (authentication, context) -> {
-            String action = context.getRequest().getParameter("action");
+            HttpServletRequest request = context.getRequest();
+            String[] requestedActions = request.getParameterValues("action");
+            if (requestedActions != null && requestedActions.length != 1) {
+                return new AuthorizationDecision(false);
+            }
+            String action = requestedActions == null || requestedActions[0].isBlank()
+                    ? "dashboard" : requestedActions[0].trim().toLowerCase(Locale.ROOT);
+            String method = request.getMethod();
+            boolean readOnly = "GET".equals(method) || "HEAD".equals(method);
             if ("login".equals(action)) {
-                return new AuthorizationDecision(true);
+                return new AuthorizationDecision(readOnly);
+            }
+            if (!readOnly && !"POST".equals(method)) {
+                return new AuthorizationDecision(false);
             }
 
             Authentication currentUser = authentication.get();
@@ -81,14 +112,17 @@ public class SecurityConfiguration {
             Set<String> roles = currentUser.getAuthorities().stream()
                     .map(authority -> authority.getAuthority().toUpperCase(Locale.ROOT))
                     .collect(java.util.stream.Collectors.toSet());
-            if ("usuarios".equals(action)) {
-                return new AuthorizationDecision(roles.contains("ROLE_ADMINISTRADOR"));
+            if (roles.contains("ROLE_ADMINISTRADOR")) {
+                return new AuthorizationDecision(true);
             }
-            if (WAREHOUSE_ACTIONS.contains(action)) {
-                return new AuthorizationDecision(roles.contains("ROLE_ADMINISTRADOR")
-                        || roles.contains("ROLE_ALMACEN"));
+            if (roles.contains("ROLE_ALMACEN")) {
+                if (readOnly) {
+                    return new AuthorizationDecision(WAREHOUSE_READ_ACTIONS.contains(action));
+                }
+                return new AuthorizationDecision(isWarehouseWriteAllowed(request, action));
             }
-            return new AuthorizationDecision(true);
+            return new AuthorizationDecision(readOnly && roles.contains("ROLE_SATELITE")
+                    && SATELLITE_READ_ACTIONS.contains(action));
         };
     }
 
@@ -101,13 +135,20 @@ public class SecurityConfiguration {
         http.authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/", "/css/**", "/js/**", "/error", "/actuator/health").permitAll()
                 .requestMatchers("/api/v1/auth/csrf", "/api/v1/auth/login").permitAll()
+                .requestMatchers("/api/v1/auth/**").authenticated()
                 .requestMatchers("/app").access(appAuthorizationManager)
                 .requestMatchers("/api/v1/users/**").hasRole("ADMINISTRADOR")
-                .requestMatchers("/api/v1/materials/**", "/api/v1/clients/**", "/api/v1/providers/**",
-                        "/api/v1/satellites/**", "/api/v1/products/**", "/api/v1/variants/**",
-                        "/api/v1/orders/**", "/api/v1/dispatches/**", "/api/v1/reports/**")
+                .requestMatchers(HttpMethod.GET, WAREHOUSE_API_RESOURCES)
                         .hasAnyRole("ADMINISTRADOR", "ALMACEN")
-                .requestMatchers("/api/v1/**").authenticated()
+                .requestMatchers(HttpMethod.HEAD, WAREHOUSE_API_RESOURCES)
+                        .hasAnyRole("ADMINISTRADOR", "ALMACEN")
+                .requestMatchers(HttpMethod.POST, WAREHOUSE_API_RESOURCES)
+                        .hasAnyRole("ADMINISTRADOR", "ALMACEN")
+                .requestMatchers(HttpMethod.PUT, WAREHOUSE_API_RESOURCES)
+                        .hasAnyRole("ADMINISTRADOR", "ALMACEN")
+                .requestMatchers(HttpMethod.DELETE, WAREHOUSE_API_RESOURCES)
+                        .hasRole("ADMINISTRADOR")
+                .requestMatchers("/api/v1/**").hasRole("ADMINISTRADOR")
                 .anyRequest().denyAll());
         http.authenticationManager(authenticationManager);
         http.securityContext(context -> context.securityContextRepository(securityContextRepository));
@@ -163,5 +204,37 @@ public class SecurityConfiguration {
             response.sendRedirect(request.getContextPath() + "/app?action=dashboard");
         }));
         return http.build();
+    }
+
+    private static boolean isWarehouseWriteAllowed(HttpServletRequest request, String action) {
+        return switch (action) {
+            case "materiales" -> hasExactlyOneAction(request, MATERIAL_WRITE_ACTIONS,
+                    WAREHOUSE_DELETE_ACTIONS);
+            case "variantes" -> hasExactlyOneAction(request, VARIANT_WRITE_ACTIONS,
+                    WAREHOUSE_DELETE_ACTIONS);
+            case "terceros" -> hasSingleParameterValue(request, "accion", THIRD_PARTY_WRITE_ACTIONS);
+            default -> false;
+        };
+    }
+
+    private static boolean hasExactlyOneAction(HttpServletRequest request, Set<String> allowed,
+                                               Set<String> forbidden) {
+        Map<String, String[]> parameters = request.getParameterMap();
+        if (forbidden.stream().anyMatch(parameters::containsKey)) {
+            return false;
+        }
+        Set<String> submitted = allowed.stream().filter(parameters::containsKey)
+                .collect(java.util.stream.Collectors.toSet());
+        if (submitted.size() != 1) {
+            return false;
+        }
+        String[] values = parameters.get(submitted.iterator().next());
+        return values != null && values.length == 1 && values[0] != null && !values[0].isBlank();
+    }
+
+    private static boolean hasSingleParameterValue(HttpServletRequest request, String name,
+                                                   Set<String> allowedValues) {
+        String[] values = request.getParameterValues(name);
+        return values != null && values.length == 1 && allowedValues.contains(values[0]);
     }
 }

@@ -5,76 +5,181 @@
 <header th:replace="~{fragments :: nav}"></header>
 <main id="main-content">
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>Modelos, variantes y recetas BOM</h1>
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow">Catálogo de producción</p>
+            <h1>Modelos, variantes y recetas</h1>
+            <p class="muted">Administra los modelos de chaqueta y los materiales requeridos para fabricarlos.</p>
+        </div>
+    </div>
     <section class="panel">
-        <h2>Crear modelo</h2>
+        <div class="section-heading">
+            <div>
+                <h2 th:text="${editingProduct == null ? 'Crear modelo' : 'Editar modelo'}"></h2>
+                <p class="muted">Registra y administra los modelos base de tus chaquetas.</p>
+            </div>
+            <i class="bi bi-tags section-icon" aria-hidden="true"></i>
+        </div>
         <form method="post" th:action="@{/app(action='variantes')}" class="form-grid">
-            <label>Nombre del modelo<input name="nombre_modelo" required></label>
-            <label>Descripción<input name="descripcion"></label>
-            <button name="crear_modelo" value="1">Guardar modelo</button>
+            <input type="hidden" name="id" th:if="${editingProduct != null}" th:value="${editingProduct.id}">
+            <label>Nombre del modelo<input class="form-control" name="nombre_modelo" required placeholder="Ej. Chaqueta clásica" th:value="${editingProduct?.nombre_modelo}"></label>
+            <label>Descripción<input class="form-control" name="descripcion" placeholder="Descripción opcional" th:value="${editingProduct?.descripcion}"></label>
+            <div class="form-action">
+                <button class="btn btn-primary" type="submit"
+                        th:name="${editingProduct == null ? 'crear_modelo' : 'editar_modelo'}" value="1">
+                    <i class="bi me-1" th:classappend="${editingProduct == null ? 'bi-plus-lg' : 'bi-check2'}" aria-hidden="true"></i>
+                    <span th:text="${editingProduct == null ? 'Crear modelo' : 'Guardar cambios'}"></span>
+                </button>
+                <a class="btn btn-outline-secondary ms-2" th:if="${editingProduct != null}"
+                   th:href="@{/app(action='variantes')}">Cancelar</a>
+            </div>
         </form>
     </section>
     <section class="panel">
-        <h2 th:text="${editingVariant == null ? 'Crear variante y BOM' : 'Editar variante y BOM'}"></h2>
-        <form method="post" th:action="@{/app(action='variantes')}">
+        <div class="section-heading">
+            <div><h2>Modelos registrados</h2><p class="muted">Edita sus datos o elimina modelos que ya no utilices.</p></div>
+        </div>
+        <div class="table-wrap"><table class="table table-hover align-middle">
+            <thead><tr><th>Modelo</th><th>Descripción</th><th>Acciones</th></tr></thead>
+            <tbody><tr th:each="p : ${products}">
+                <td class="fw-semibold" th:text="${p.nombre_modelo}"></td>
+                <td th:text="${p.descripcion}"></td>
+                <td class="actions">
+                    <a class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/app(action='variantes',edit_model_id=${p.id})}">
+                        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar
+                    </a>
+                    <form th:if="${role == 'administrador'}" method="post" th:action="@{/app(action='variantes')}"
+                          onsubmit="return confirm('¿Eliminar este modelo y sus variantes?');">
+                        <input type="hidden" name="id" th:value="${p.id}">
+                        <button class="btn btn-sm btn-outline-danger" type="submit" name="eliminar_modelo" value="1">
+                            <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Eliminar
+                        </button>
+                    </form>
+                </td>
+            </tr><tr th:if="${#lists.isEmpty(products)}">
+                <td colspan="3" class="empty-state">Aún no hay modelos registrados.</td>
+            </tr></tbody>
+        </table></div>
+    </section>
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow" th:text="${editingVariant == null ? 'Nueva configuración' : 'Actualización de configuración'}"></p>
+                <h2 th:text="${editingVariant == null ? 'Crear variante y BOM' : 'Editar variante y BOM'}"></h2>
+                <p class="muted">Define la presentación y los materiales consumidos por cada prenda.</p>
+            </div>
+            <i class="bi bi-journal-check section-icon" aria-hidden="true"></i>
+        </div>
+        <form method="post" th:action="@{/app(action='variantes')}" id="variant-form">
             <input type="hidden" name="id" th:if="${editingVariant != null}" th:value="${editingVariant?.id}">
-            <div class="form-grid">
+            <div class="form-grid variant-fields">
                 <label>Modelo
-                    <select name="producto_id" required>
+                    <select class="form-select" name="producto_id" required>
                         <option value="">Selecciona un modelo</option>
                         <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.nombre_modelo}" th:selected="${editingVariant != null and p.id == editingVariant.producto_id}"></option>
                     </select>
                 </label>
-                <label>SKU<input name="sku" required th:value="${editingVariant?.sku}"></label>
-                <label>Género<select name="genero"><option th:each="g : ${genders}" th:value="${g}" th:text="${g}" th:selected="${editingVariant != null and g == editingVariant.genero}"></option></select></label>
-                <label>Color<input name="color" required th:value="${editingVariant?.color}"></label>
-                <label>Talla<select name="talla"><option th:each="s : ${sizes}" th:value="${s}" th:text="${s}" th:selected="${editingVariant != null and s == editingVariant.talla}"></option></select></label>
+                <label>SKU<input class="form-control" name="sku" required th:value="${editingVariant?.sku}" placeholder="Ej. CHQ-001-NEG-M"></label>
+                <label>Género<select class="form-select" name="genero"><option th:each="g : ${genders}" th:value="${g}" th:text="${g}" th:selected="${editingVariant != null and g == editingVariant.genero}"></option></select></label>
+                <label>Color<input class="form-control" name="color" required th:value="${editingVariant?.color}" placeholder="Ej. Negro"></label>
+                <label>Talla<select class="form-select" name="talla"><option th:each="s : ${sizes}" th:value="${s}" th:text="${s}" th:selected="${editingVariant != null and s == editingVariant.talla}"></option></select></label>
             </div>
-            <h3>Materiales por prenda</h3>
-            <div th:each="recipe : ${editingRecipe}" class="form-grid bom-row" th:if="${editingVariant != null}">
-                <label>Material
-                    <select th:name="${editingVariant == null ? 'material_id' : 'material_id_edit'}">
-                        <option value="">Sin material</option>
-                        <option th:each="m : ${materials}" th:value="${m.id}" th:text="${m.codigo + ' · ' + m.nombre}" th:selected="${m.id == recipe.material_id}"></option>
-                    </select>
-                </label>
-                <label>Cantidad requerida
-                    <input type="number" step="0.01" min="0" th:name="${editingVariant == null ? 'cantidad_requerida' : 'cantidad_requerida_edit'}" th:value="${recipe.cantidad_requerida}">
-                </label>
+            <div class="bom-heading">
+                <div>
+                    <h3>Materiales por prenda</h3>
+                    <p class="muted">Agrega cada material y la cantidad necesaria para fabricar una unidad.</p>
+                </div>
+                <button class="btn btn-outline-primary" type="button" data-bom-add>
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Agregar material
+                </button>
             </div>
-            <div th:each="row : ${#numbers.sequence(1,5)}" class="form-grid bom-row">
-                <label>Material
-                    <select th:name="${editingVariant == null ? 'material_id' : 'material_id_edit'}">
-                        <option value="">Sin material</option>
-                        <option th:each="m : ${materials}" th:value="${m.id}" th:text="${m.codigo + ' · ' + m.nombre}"></option>
-                    </select>
-                </label>
-                <label>Cantidad requerida
-                    <input type="number" step="0.01" min="0" th:name="${editingVariant == null ? 'cantidad_requerida' : 'cantidad_requerida_edit'}">
-                </label>
+            <div id="bom-rows" class="bom-list">
+                <div th:each="recipe : ${editingRecipe}" class="bom-row">
+                    <label>Material
+                        <select class="form-select" th:name="${editingVariant != null ? 'material_id_edit' : 'material_id'}">
+                            <option value="">Selecciona un material</option>
+                            <option th:each="m : ${materials}" th:value="${m.id}" th:text="${m.codigo + ' · ' + m.nombre}" th:selected="${m.id == recipe.material_id}"></option>
+                        </select>
+                    </label>
+                    <label>Cantidad requerida
+                        <input class="form-control" type="number" step="0.01" min="0.01"
+                               th:name="${editingVariant != null ? 'cantidad_requerida_edit' : 'cantidad_requerida'}"
+                               th:value="${recipe.cantidad_requerida}" placeholder="Ej. 1.5">
+                    </label>
+                    <button class="btn btn-outline-danger bom-remove" type="button" data-bom-remove aria-label="Quitar material">
+                        <i class="bi bi-trash3" aria-hidden="true"></i><span class="visually-hidden">Quitar material</span>
+                    </button>
+                </div>
+                <div th:if="${editingVariant == null or #lists.isEmpty(editingRecipe)}" class="bom-row">
+                    <label>Material
+                        <select class="form-select" th:name="${editingVariant != null ? 'material_id_edit' : 'material_id'}">
+                            <option value="">Selecciona un material</option>
+                            <option th:each="m : ${materials}" th:value="${m.id}" th:text="${m.codigo + ' · ' + m.nombre}"></option>
+                        </select>
+                    </label>
+                    <label>Cantidad requerida
+                        <input class="form-control" type="number" step="0.01" min="0.01"
+                               th:name="${editingVariant != null ? 'cantidad_requerida_edit' : 'cantidad_requerida'}"
+                               placeholder="Ej. 1.5">
+                    </label>
+                    <button class="btn btn-outline-danger bom-remove" type="button" data-bom-remove aria-label="Quitar material">
+                        <i class="bi bi-trash3" aria-hidden="true"></i><span class="visually-hidden">Quitar material</span>
+                    </button>
+                </div>
             </div>
-            <button th:if="${editingVariant == null}" name="crear_variante_bom" value="1">Crear variante y BOM</button>
-            <button th:if="${editingVariant != null}" name="editar_variante_bom" value="1">Guardar variante y BOM</button>
-            <a class="button secondary" th:if="${editingVariant != null}" th:href="@{/app(action='variantes')}">Cancelar</a>
+            <template id="bom-row-template">
+                <div class="bom-row">
+                    <label>Material
+                        <select class="form-select" th:name="${editingVariant != null ? 'material_id_edit' : 'material_id'}">
+                            <option value="">Selecciona un material</option>
+                            <option th:each="m : ${materials}" th:value="${m.id}" th:text="${m.codigo + ' · ' + m.nombre}"></option>
+                        </select>
+                    </label>
+                    <label>Cantidad requerida
+                        <input class="form-control" type="number" step="0.01" min="0.01"
+                               th:name="${editingVariant != null ? 'cantidad_requerida_edit' : 'cantidad_requerida'}"
+                               placeholder="Ej. 1.5">
+                    </label>
+                    <button class="btn btn-outline-danger bom-remove" type="button" data-bom-remove aria-label="Quitar material">
+                        <i class="bi bi-trash3" aria-hidden="true"></i><span class="visually-hidden">Quitar material</span>
+                    </button>
+                </div>
+            </template>
+            <div class="actions form-actions">
+                <button class="btn btn-primary" th:if="${editingVariant == null}" type="submit" name="crear_variante_bom" value="1">
+                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Crear variante y BOM
+                </button>
+                <button class="btn btn-primary" th:if="${editingVariant != null}" type="submit" name="editar_variante_bom" value="1">
+                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Guardar variante y BOM
+                </button>
+                <a class="btn btn-outline-secondary" th:if="${editingVariant != null}" th:href="@{/app(action='variantes')}">Cancelar</a>
+            </div>
         </form>
     </section>
     <section class="panel">
-        <h2>Variantes registradas</h2>
-        <div class="table-wrap"><table>
-            <thead><tr><th>Modelo</th><th>SKU</th><th>Género</th><th>Color</th><th>Talla</th><th>Stock terminado</th><th>BOM</th><th></th></tr></thead>
+        <div class="section-heading">
+            <div>
+                <h2>Variantes registradas</h2>
+                <p class="muted">Consulta el inventario de producto terminado y las recetas asociadas.</p>
+            </div>
+        </div>
+        <div class="table-wrap"><table class="table table-hover align-middle">
+            <thead><tr><th>Modelo</th><th>SKU</th><th>Género</th><th>Color</th><th>Talla</th><th>Stock terminado</th><th>BOM</th><th>Acciones</th></tr></thead>
             <tbody><tr th:each="v : ${variants}">
-                <td th:text="${v.nombre_modelo}"></td><td th:text="${v.sku}"></td><td th:text="${v.genero}"></td>
-                <td th:text="${v.color}"></td><td th:text="${v.talla}"></td><td th:text="${v.stock}"></td>
-                <td><ul><li th:each="r : ${recipes}" th:if="${r.variante_id == v.id}" th:text="${r.codigo + ' · ' + r.material + ': ' + r.cantidad_requerida}"></li></ul></td>
+                <td class="fw-semibold" th:text="${v.nombre_modelo}"></td><td th:text="${v.sku}"></td><td th:text="${v.genero}"></td>
+                <td th:text="${v.color}"></td><td><span class="badge text-bg-light" th:text="${v.talla}"></span></td><td th:text="${v.stock}"></td>
+                <td><ul class="bom-summary"><li th:each="r : ${recipes}" th:if="${r.variante_id == v.id}" th:text="${r.codigo + ' · ' + r.material + ': ' + r.cantidad_requerida}"></li></ul></td>
                 <td class="actions">
-                    <a class="button secondary" th:href="@{/app(action='variantes',edit_id=${v.id})}">Editar</a>
-                    <form method="post" th:action="@{/app(action='variantes')}" onsubmit="return confirm('¿Deseas eliminar esta variante?');">
-                        <input type="hidden" name="id" th:value="${v.id}"><button class="danger" name="eliminar_variante" value="1">Eliminar</button>
+                    <a class="btn btn-sm btn-outline-secondary" th:href="@{/app(action='variantes',edit_id=${v.id})}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar</a>
+                    <form th:if="${role == 'administrador'}" method="post" th:action="@{/app(action='variantes')}" onsubmit="return confirm('¿Deseas eliminar esta variante?');">
+                        <input type="hidden" name="id" th:value="${v.id}"><button class="btn btn-sm btn-outline-danger" name="eliminar_variante" value="1"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Eliminar</button>
                     </form>
                 </td>
-            </tr><tr th:if="${#lists.isEmpty(variants)}"><td colspan="8">No hay variantes registradas.</td></tr></tbody>
+            </tr><tr th:if="${#lists.isEmpty(variants)}"><td colspan="8" class="empty-state">Aún no hay variantes registradas.</td></tr></tbody>
         </table></div>
     </section>
 </main>
+<script th:src="@{/js/bom-editor.js}" defer></script>
 </body>
 </html>

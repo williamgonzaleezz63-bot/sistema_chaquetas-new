@@ -36,7 +36,7 @@
                 <td th:text="${m.por_prenda + ' ' + m.unidad_medida}"></td><td th:text="${m.total_entregado + ' ' + m.unidad_medida}"></td>
             </tr></tbody>
         </table></div>
-        <div class="no-print">
+        <div class="no-print" th:if="${role == 'administrador'}">
             <h3>Asignar taller satélite</h3>
             <form method="post" th:action="@{/app(action='remision',id=${orderDetail.op_id})}">
                 <input type="hidden" name="op_id" th:value="${orderDetail.op_id}">

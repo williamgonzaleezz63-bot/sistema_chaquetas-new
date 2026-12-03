@@ -7,7 +7,7 @@
     <div th:replace="~{fragments :: flash}"></div>
     <div class="actions">
         <h1>Panel de producción</h1>
-        <a class="button" th:if="${role == 'administrador' or role == 'almacen'}"
+        <a class="button" th:if="${role == 'administrador'}"
            th:href="@{/app(action='crear_op')}">Crear orden de producción</a>
     </div>
     <section class="grid">
@@ -38,15 +38,28 @@
                     <td><span th:text="${o.fecha_creacion}"></span><br>
                         <span th:class="${o.vencida == 1} ? 'overdue' : 'muted'" th:text="${o.fecha_limite}"></span></td>
                     <td>
-                        <form method="post" th:action="@{/app(action='dashboard')}">
+                        <form method="post" th:if="${role == 'administrador'}"
+                              th:action="@{/app(action='dashboard')}">
                             <input type="hidden" name="cambiar_estado" value="1">
                             <input type="hidden" name="op_id" th:value="${o.id}">
                             <select name="nuevo_estado" onchange="this.form.submit()">
                                 <option th:each="state : ${orderStates}" th:value="${state}" th:text="${state}" th:selected="${state == o.estado}"></option>
                             </select>
                         </form>
+                        <span th:unless="${role == 'administrador'}" th:text="${o.estado}"></span>
                     </td>
-                    <td><a class="button secondary" th:href="@{/app(action='remision',id=${o.id})}">Remisión</a></td>
+                    <td>
+                        <a class="button secondary" th:if="${role == 'administrador' or role == 'satelite'}"
+                           th:href="@{/app(action='remision',id=${o.id})}">Remisión</a>
+                        <form method="post" th:if="${role == 'administrador' and o.estado == 'Pendiente'}"
+                              th:action="@{/app(action='dashboard')}"
+                              th:attr="data-confirm-message=|La orden ${o.codigo_op} se encuentra en estado ${o.estado}. ¿Está seguro de eliminarla y devolver los materiales al inventario?|"
+                              onsubmit="return confirm(this.dataset.confirmMessage);">
+                            <input type="hidden" name="cancelar_op" value="1">
+                            <input type="hidden" name="op_id" th:value="${o.id}">
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Cancelar producción</button>
+                        </form>
+                    </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(orders)}"><td colspan="7">No hay órdenes registradas.</td></tr>
                 </tbody>

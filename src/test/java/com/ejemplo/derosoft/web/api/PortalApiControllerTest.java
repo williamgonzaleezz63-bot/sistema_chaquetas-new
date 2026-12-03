@@ -26,9 +26,11 @@ import java.util.List;
 import java.util.Map;
 
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -90,6 +92,27 @@ class PortalApiControllerTest {
         mockMvc.perform(get("/api/v1/users").with(user("almacen").roles("ALMACEN")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("forbidden"));
+    }
+
+    @Test
+    void warehouseCannotDeleteMaterialThroughApi() throws Exception {
+        mockMvc.perform(delete("/api/v1/materials/7")
+                        .with(user("almacen").roles("ALMACEN"))
+                        .with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("forbidden"));
+
+        verifyNoInteractions(inventory);
+    }
+
+    @Test
+    void administratorCanDeleteMaterialThroughApi() throws Exception {
+        mockMvc.perform(delete("/api/v1/materials/7")
+                        .with(user("admin").roles("ADMINISTRADOR"))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        verify(inventory).deleteMaterial(7);
     }
 
     @Test

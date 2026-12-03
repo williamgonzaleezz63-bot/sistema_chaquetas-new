@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.ejemplo.derosoft.web.api.PortalApiControllerTest
 -------------------------------------------------------------------------------
-Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.957 s -- in com.ejemplo.derosoft.web.api.PortalApiControllerTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.264 s -- in com.ejemplo.derosoft.web.api.PortalApiControllerTest

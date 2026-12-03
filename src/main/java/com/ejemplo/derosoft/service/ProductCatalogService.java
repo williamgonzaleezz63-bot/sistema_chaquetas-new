@@ -59,10 +59,17 @@ public class ProductCatalogService {
 
     @Transactional
     public void deleteProduct(int id) {
-        if (id <= 0 || !productos.existsById(id)) {
+        if (id <= 0) {
             throw new IllegalArgumentException("Selecciona un modelo válido.");
         }
-        productos.deleteById(id);
+        Producto product = productos.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("El modelo no existe."));
+        List<VarianteProducto> productVariants = variantes.findAllByProducto_Id(id);
+        for (VarianteProducto variant : productVariants) {
+            recetas.deleteAllByVariante_Id(variant.getId());
+        }
+        variantes.deleteAll(productVariants);
+        productos.delete(product);
     }
 
     @Transactional
@@ -74,6 +81,9 @@ public class ProductCatalogService {
         }
         if (id != null && id <= 0) {
             throw new IllegalArgumentException("Selecciona una variante válida.");
+        }
+        if (recipeLines.isEmpty()) {
+            throw new IllegalArgumentException("Agrega al menos un material a la receta BOM.");
         }
         Set<Integer> materialIds = new HashSet<>();
         for (RecipeLine line : recipeLines) {
@@ -115,9 +125,12 @@ public class ProductCatalogService {
 
     @Transactional
     public void deleteVariant(int id) {
-        if (id <= 0 || !variantes.existsById(id)) {
+        if (id <= 0) {
             throw new IllegalArgumentException("Selecciona una variante válida.");
         }
+        VarianteProducto variant = variantes.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("La variante no existe."));
+        recetas.deleteAllByVariante_Id(variant.getId());
         variantes.deleteById(id);
     }
 
